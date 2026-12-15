@@ -76,6 +76,8 @@ const Charts = {
       if(cashCAD){ map['Cash']=(map['Cash']||0)+cashCAD; total+=cashCAD; }
     }
     // Show every sector, not just the top 7 (Thomas: "should show all sectors rather than top 7").
+    // Thomas: show every category in the club taxonomy, even at 0%.
+    if(typeof SECTORS!=='undefined') for(const s of SECTORS) if(!(s in map)) map[s]=0;
     const sorted=Object.entries(map).sort((a,b)=>b[1]-a[1]);
     const COLORS=['#0066CC','#00A86B','#6644DD','#C07A00','#E03131','#0088AA','#888780','#CC3388','#22AACC','#996633','#556B2F','#8844AA','#444444'];
     el.innerHTML=sorted.map(([name,val],i)=>{

@@ -8,6 +8,9 @@ const Data = {
     const res = await fetch('./data/portfolio.json?v=' + Date.now());
     if (!res.ok) throw new Error('portfolio.json not found (' + res.status + '). Has the file been uploaded to the repo?');
     this._cache = await res.json();
+    if (typeof normalizeSector === 'function') {
+      for (const p of this._cache.positions || []) p.sector = normalizeSector(p.ticker, p.sector);
+    }
     return this._cache;
   },
 

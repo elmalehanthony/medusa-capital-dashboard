@@ -29,3 +29,19 @@ const Keys = {
     localStorage.removeItem('mc_github_token');
   }
 };
+
+// Thomas's sector taxonomy (12 buckets incl. Cash). Per-ticker overrides win;
+// otherwise GICS-style names coming from new statement uploads are folded in.
+const SECTORS = ['Oil & Gas','Basic Materials','Industrials','Consumer Goods','Health Care','Consumer Services','Telecommunications','Utilities','Financials','Technology','ETF','Cash'];
+const SECTOR_BY_TICKER = {"AAPL": "Technology", "ALIZY": "Financials", "AQN": "Utilities", "ATD": "Consumer Services", "BABA": "Technology", "BAM": "Financials", "BN": "Financials", "BOS": "Industrials", "BRKB": "Financials", "BTB.UN": "Financials", "CAE": "Industrials", "CASH": "ETF", "CAT": "Industrials", "CE": "Basic Materials", "CRM": "Technology", "CSIQ": "Oil & Gas", "DIS": "Telecommunications", "DOL": "Consumer Services", "EXE": "Utilities", "FTS": "Utilities", "GD": "Industrials", "GOOG": "Technology", "GS": "Financials", "HON": "Consumer Goods", "HONA": "Industrials", "INTC": "Technology", "INTU": "Technology", "ITW": "Consumer Goods", "KXS": "Technology", "LAC": "Basic Materials", "LAR": "Basic Materials", "LEV": "Consumer Goods", "LLY": "Health Care", "MELI": "Technology", "MTDR": "Oil & Gas", "NVDA": "Technology", "NVO": "Health Care", "PETS": "Consumer Goods", "SBGSY": "Industrials", "SNA": "Consumer Goods", "SOLS": "Consumer Goods", "SPOT": "Technology", "SWP": "Consumer Goods", "TD": "Financials", "TDOC": "Technology", "TIH": "Industrials", "TMUS": "Telecommunications", "TSM": "Technology", "UBER": "Technology", "UNH": "Health Care", "V": "Financials", "VZ": "Telecommunications", "WM": "Industrials", "XSTB": "ETF"};
+const SECTOR_ALIASES = {
+  'Energy':'Oil & Gas','Materials':'Basic Materials','Consumer Staples':'Consumer Goods',
+  'Consumer Discretionary':'Consumer Services','Communication Services':'Telecommunications',
+  'Communications':'Telecommunications','Real Estate':'Financials','Healthcare':'Health Care',
+  'Information Technology':'Technology'
+};
+function normalizeSector(ticker, sector){
+  if (SECTOR_BY_TICKER[ticker]) return SECTOR_BY_TICKER[ticker];
+  if (sector && SECTORS.includes(sector)) return sector;
+  return SECTOR_ALIASES[sector] || sector || 'Other';
+}
