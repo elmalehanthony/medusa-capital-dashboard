@@ -45,3 +45,13 @@ function normalizeSector(ticker, sector){
   if (sector && SECTORS.includes(sector)) return sector;
   return SECTOR_ALIASES[sector] || sector || 'Other';
 }
+
+// Yahoo Finance quote link for a holding (Steffie / Chuck: click a stock to see it online)
+const YAHOO_SYMBOL = { 'BRKB':'BRK-B', 'BTB.UN':'BTB-UN.TO', 'CASH':'CASH.TO' };
+function yahooUrl(ticker, currency){
+  const sym = YAHOO_SYMBOL[ticker] || (currency === 'CAD' ? ticker.replace('.', '-') + '.TO' : ticker);
+  return 'https://finance.yahoo.com/quote/' + encodeURIComponent(sym);
+}
+function tickerLink(p, inner){
+  return `<a href="${yahooUrl(p.ticker, p.currency)}" target="_blank" rel="noopener" title="Open ${p.ticker} on Yahoo Finance" style="text-decoration:none;color:inherit">${inner}</a>`;
+}

@@ -170,8 +170,8 @@ function renderStockTable(){
     });
   if(!rows.length){tbody.innerHTML='<tr><td colspan="6" class="empty">No data</td></tr>';return;}
   tbody.innerHTML=rows.map(p=>`<tr>
-    <td><span class="ticker-badge ${p.currency}">${p.ticker}</span></td>
-    <td class="desc" style="max-width:150px">${p.name}</td>
+    <td>${tickerLink(p, `<span class="ticker-badge ${p.currency}">${p.ticker} ↗</span>`)}</td>
+    <td class="desc" style="max-width:150px">${tickerLink(p, p.name)}</td>
     <td><span class="sector-tag">${p.sector||'—'}</span></td>
     <td class="num">${formatCAD(p.current_value_cad)}</td>
     <td class="num">${p.pf_weight!=null?(p.pf_weight*100).toFixed(1)+'%':'—'}</td>

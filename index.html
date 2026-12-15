@@ -53,7 +53,7 @@
     <div class="kpi-card"><div class="kpi-label">Total Return</div><div class="kpi-value" id="kpi-return">—</div><div class="kpi-sub" id="kpi-return-sub"></div></div>
     <div class="kpi-card"><div class="kpi-label">vs Last Month</div><div class="kpi-value" id="kpi-mom">—</div><div class="kpi-sub" id="kpi-mom-sub"></div></div>
     <div class="kpi-card"><div class="kpi-label">YTD Change</div><div class="kpi-value" id="kpi-ytd">—</div><div class="kpi-sub">Jan 1 → today</div></div>
-    <div class="kpi-card"><div class="kpi-label">Net Invested</div><div class="kpi-value" id="kpi-invested">—</div><div class="kpi-sub">Since Mar 2020</div></div>
+    <div class="kpi-card"><div class="kpi-label">Members' Contributions</div><div class="kpi-value" id="kpi-invested">—</div><div class="kpi-sub" id="kpi-invested-sub">Net, since Mar 2020</div></div>
     <div class="kpi-card"><div class="kpi-label">CAD Holdings</div><div class="kpi-value" id="kpi-cad">—</div><div class="kpi-sub"></div></div>
     <div class="kpi-card"><div class="kpi-label">USD Holdings</div><div class="kpi-value" id="kpi-usd">—</div><div class="kpi-sub" id="kpi-fx"></div></div>
     <div class="kpi-card"><div class="kpi-label">Positions</div><div class="kpi-value" id="kpi-pos">—</div><div class="kpi-sub" id="kpi-pos-sub"></div></div>
@@ -190,6 +190,10 @@ async function init(){
     kY.textContent=snap.market_change_ytd!=null?formatCAD(snap.market_change_ytd):'—';
     kY.className='kpi-value '+((snap.market_change_ytd||0)>=0?'positive':'negative');
     document.getElementById('kpi-invested').textContent=snap.net_invested_inception!=null?formatCAD(snap.net_invested_inception):'—';
+    if(snap.net_invested_inception){
+      const ytdC=snap.net_invested_ytd;
+      document.getElementById('kpi-invested-sub').textContent='Each $1 contributed now worth $'+(snap.total_cad/snap.net_invested_inception).toFixed(2)+(ytdC!=null?' · '+formatCAD(ytdC)+' this year':'');
+    }
     document.getElementById('kpi-cad').textContent=snap.cad_holdings!=null?formatCAD(snap.cad_holdings):'—';
     document.getElementById('kpi-usd').textContent=snap.usd_holdings_usd!=null?formatUSD(snap.usd_holdings_usd):'—';
     document.getElementById('kpi-fx').textContent=snap.fx_rate?'@ '+snap.fx_rate.toFixed(4)+' USD/CAD':'';
@@ -218,10 +222,10 @@ async function init(){
           return `<div class="holding-row">
             <div class="holding-bar" style="width:${w.toFixed(1)}%"></div>
             <div class="holding-left">
-              <div class="holding-icon ${p.currency==='CAD'?'cad':'usd'}">${p.ticker.slice(0,4)}</div>
+              <div class="holding-icon ${p.currency==='CAD'?'cad':'usd'}">${p.ticker.slice(0,5)}</div>
               <div>
-                <div class="holding-name">${p.ticker} <span style="font-size:10px;font-weight:500;color:var(--ink-4)">${p.currency}</span></div>
-                <div class="holding-meta">${p.shares} sh · ${p.sector||'—'}</div>
+                <div class="holding-name">${tickerLink(p, (p.name||p.ticker) + ' ↗')}</div>
+                <div class="holding-meta">${p.ticker} · ${p.currency} · ${p.shares} sh · ${p.sector||'—'}</div>
               </div>
             </div>
             <div class="holding-right">

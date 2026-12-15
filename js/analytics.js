@@ -295,6 +295,7 @@ const Analytics = {
         const costCAD = costNative * fx;
         return {
           ...p,
+          costCAD,
           unrealizedGain: p.current_value_cad - costCAD,
           // % return is currency-invariant (native value vs native cost), so
           // return_inception is already correct as stored — no FX needed here.
