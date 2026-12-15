@@ -47,18 +47,8 @@
     <span style="font-size:11px;color:var(--ink-4)" id="bench-label"></span>
   </div>
   <div class="card" id="bench-card">
-    <div id="bench-warning" style="display:none"></div>
-    <div id="bench-cols" style="display:flex;gap:32px;margin-bottom:20px;flex-wrap:wrap">
-      <div>
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--ink-4);font-weight:700;margin-bottom:14px">Last Month</div>
-        <div id="bench-lm"><p class="empty">No benchmark data for this snapshot</p></div>
-      </div>
-      <div style="flex:1;min-width:240px">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--ink-4);font-weight:700;margin-bottom:14px">Trailing 12 Months</div>
-        <div id="bench-1y"></div>
-      </div>
-    </div>
-    <p style="font-size:11px;color:var(--ink-4);margin-top:4px">ETF benchmarks in CAD, dividends reinvested. Data available for months with Dashboard XLSX files.</p>
+    <div class="table-scroll"><table id="bench-table"></table></div>
+    <p style="font-size:11px;color:var(--ink-4);margin-top:10px">Benchmarks use month-end closes of HXT.TO (TSX 60) and HXS.TO (S&amp;P 500 in CAD), over the same dates as the portfolio. Both are total-return ETFs, so returns include reinvested dividends. Blends are weighted averages of the two. <span id="bench-src"></span></p>
   </div>
 
   <!-- Stock returns -->
@@ -89,7 +79,7 @@
   <!-- Heatmap -->
   <div class="section-header" style="margin-top:32px">
     <div class="section-title">Monthly Return Heatmap</div>
-    <span style="font-size:11px;color:var(--ink-4)">Green = positive · Red = negative</span>
+    <span style="font-size:11px;color:var(--ink-4)">Grey row = 75/25 benchmark · green text = we beat it that month</span>
   </div>
   <div class="card"><div class="heatmap" id="heatmap"></div></div>
 
@@ -212,7 +202,7 @@ document.querySelectorAll('.sort-th').forEach(th=>{
 
 async function init(){
   try{
-    const [history,snap,cashflows]=await Promise.all([Data.snapshotHistory(),Data.latestSnapshot(),Data.cashflows()]);
+    const [history,snap,cashflows,bench]=await Promise.all([Data.snapshotHistory(),Data.latestSnapshot(),Data.cashflows(),Data.benchmarks()]);
     const [latestPositions,allPositions]=await Promise.all([Data.positions(),Data.allPositions()]);
     // return_last_year (TTM per-stock) is missing from the source data for
     // recent months (every holding from 2026-06 onward) — backfill it from
@@ -248,47 +238,35 @@ async function init(){
     wrEl.className='metric-value';
     document.getElementById('m-wr-sub').textContent=held.length?winners+' of '+held.length+' positions above cost':'';
 
-    // Benchmark
-    // NOTE: benchmark figures are only captured for a handful of months (the
-    // ones with a "Dashboard XLSX" upload) — they are NOT recomputed live.
-    // Previously this silently showed the most recent available month's
-    // numbers next to metric tiles for the CURRENT month, with only a tiny
-    // muted label distinguishing them — which is exactly what produced the
-    // "8.5% here vs -1.2% in the tile" confusion. Now: only render the block
-    // as normal when it matches the snapshot actually being viewed; otherwise
-    // show an explicit stale-data warning instead of numbers that look current.
-    const snapWithBench=[...history].reverse().find(s=>s.benchmarks);
-    const benchLabelEl=document.getElementById('bench-label');
-    const benchColsEl=document.getElementById('bench-cols');
-    const benchWarnEl=document.getElementById('bench-warning');
-    const isCurrent=snapWithBench && snapWithBench.date===snap.date;
-    if(snapWithBench?.benchmarks && isCurrent){
-      benchLabelEl.textContent='as of '+formatDate(snapWithBench.date);
-      benchLabelEl.style.cssText='';
-      benchWarnEl.style.display='none';
-      benchColsEl.style.display='flex';
-      renderBenchBlock(snapWithBench.benchmarks['Last Month'],'bench-lm');
-      renderBenchBlock(snapWithBench.benchmarks['1 year'],'bench-1y');
-    } else if(snapWithBench?.benchmarks){
-      // Bugfix: previously left the "Trailing 12 Months" column's label
-      // header rendered with an empty box underneath it (only the "Last
-      // Month" column got the warning text) — looked broken. Now the whole
-      // two-column layout is hidden and replaced with one clean full-width
-      // warning instead.
-      benchLabelEl.textContent='⚠ stale — last captured '+formatDate(snapWithBench.date)+', not '+formatDate(snap.date);
-      benchLabelEl.style.cssText='color:var(--red);font-weight:700';
-      benchColsEl.style.display='none';
-      benchWarnEl.style.display='block';
-      benchWarnEl.innerHTML='<p style="color:var(--red);font-size:13px;font-weight:600;line-height:1.6;margin:4px 0 8px">Benchmark data hasn\'t been captured for '+formatDate(snap.date)+' yet — the most recent figures on file are from '+formatDate(snapWithBench.date)+'. Showing them here would misrepresent the current period, so they\'re hidden until updated. Do not compare this section to this month\'s return tiles.</p>';
-    } else {
-      benchColsEl.style.display='none';
-      benchWarnEl.style.display='block';
-      benchWarnEl.innerHTML='<p style="color:var(--ink-4);font-size:12px;margin:4px 0 8px">No benchmark data found. Available for Oct/Dec 2024, Feb/Mar/May 2025, Feb/Apr 2026 snapshots.</p>';
+    // Benchmark table: same start/end month-ends as the portfolio tiles
+    document.getElementById('bench-label').textContent='as of '+formatDate(snap.date);
+    const benchCols=[
+      {label:'Last Month',port:lm,b:Analytics.benchForPeriod(bench,history,snap,1)},
+      {label:'YTD',port:ytd,b:Analytics.benchYTD(bench,history,snap)},
+      {label:'TTM',port:ttm,b:Analytics.benchForPeriod(bench,history,snap,12)},
+      {label:'3 Years (total)',port:Analytics.trailing(history,snap,36),b:Analytics.benchForPeriod(bench,history,snap,36)},
+    ];
+    const cell=v=>`<td class="num ${retClass(v)}">${retStr(v)}</td>`;
+    let bt='<thead><tr><th></th>'+benchCols.map(c=>`<th class="num">${c.label}</th>`).join('')+'</tr></thead><tbody>';
+    bt+='<tr style="font-weight:700"><td><span class="bench-dot" style="background:#0066CC;display:inline-block;margin-right:6px"></span>Medusa Capital</td>'+benchCols.map(c=>cell(c.port?.ret)).join('')+'</tr>';
+    for(const b of Analytics.BENCHMARKS){
+      bt+=`<tr><td><span class="bench-dot" style="background:${b.color};display:inline-block;margin-right:6px"></span>${b.label} <span style="font-size:10px;color:var(--ink-4)">${b.sub}</span></td>`+benchCols.map(c=>cell(c.b?.[b.key])).join('')+'</tr>';
     }
+    bt+='<tr style="border-top:2px solid #E5E5E5"><td style="font-weight:700">Medusa vs 75/25</td>'+benchCols.map(c=>{
+      const d=c.port?.ret!=null&&c.b?c.port.ret-c.b.b7525:null;
+      return `<td class="num ${retClass(d)}" style="font-weight:700">${d!=null?(d>=0?'+':'')+(d*100).toFixed(1)+' pts':'—'}</td>`;
+    }).join('')+'</tr></tbody>';
+    document.getElementById('bench-table').innerHTML=bt;
+    document.getElementById('bench-src').textContent=bench?.updated?'Prices updated '+bench.updated+'.':'';
+    const tileBench=(subId,b)=>{ if(b) document.getElementById(subId).textContent+=' · 75/25: '+retStr(b.b7525); };
+    tileBench('m-lm-sub',benchCols[0].b);
+    tileBench('m-ytd-sub',benchCols[1].b);
+    tileBench('m-ttm-sub',benchCols[2].b);
 
     // Heatmap (Thomas: keep the heatmap, drop the duplicate monthly bar chart)
     const hmap=Analytics.heatmapData(history,cashflows);
-    const annual=Analytics.annualReturns(history);
+    const annual=Analytics.annualReturns(history,bench);
+    const bmap=Analytics.benchHeatmap(bench,history,'b7525');
     const years=Object.keys(hmap).sort();
     let htbl='<table><thead><tr><th></th>'+MONTHS.map(m=>`<th>${m}</th>`).join('')+'<th>Year</th></tr></thead><tbody>';
     for(const yr of years){
@@ -302,6 +280,16 @@ async function init(){
       }
       htbl+=ann?.ret!=null?`<td style="${heatColor(ann.ret)};font-weight:800">${(ann.ret*100).toFixed(1)}%</td>`:'<td class="empty">—</td>';
       htbl+='</tr>';
+      // Thomas: benchmark month by month, directly under our row
+      htbl+=`<tr style="font-size:10px;color:var(--ink-4)"><td class="yr-label" style="font-size:10px;font-weight:500">75/25</td>`;
+      for(let m=1;m<=12;m++){
+        const r=bmap[yr]?.[m], ours=hmap[yr][m];
+        const beat=r!=null&&ours!=null?(ours>=r?'color:#006644':'color:#B02020'):'';
+        htbl+=r!=null?`<td style="${beat}" title="75/25 ${MONTHS[m-1]} ${yr}: ${retStr(r)}">${(r*100).toFixed(1)}%</td>`:'<td></td>';
+      }
+      const ab=ann?.bench?.b7525;
+      htbl+=ab!=null?`<td style="font-weight:700">${(ab*100).toFixed(1)}%</td>`:'<td></td>';
+      htbl+='</tr>';
     }
     htbl+='</tbody></table>';
     document.getElementById('heatmap').innerHTML=htbl;
@@ -314,6 +302,7 @@ async function init(){
         <div style="font-size:14px;font-weight:700" class="${(a.ret||0)>=0?'positive':'negative'}">
           ${a.ret!=null?retStr(a.ret):'—'}
           <span style="font-size:11px;font-weight:400;color:var(--ink-4);margin-left:6px">${formatCAD(a.gain)} gain</span>
+          ${a.bench?`<div style="font-size:11px;font-weight:500;color:var(--ink-4)">75/25: ${retStr(a.bench.b7525)} · 50/50: ${retStr(a.bench.b5050)} · <span class="${a.ret-a.bench.b7525>=0?'positive':'negative'}">${(a.ret-a.bench.b7525>=0?'+':'')+((a.ret-a.bench.b7525)*100).toFixed(1)} pts</span></div>`:''}
         </div>
       </div>`).join('');
 

@@ -70,6 +70,18 @@ const Data = {
     return [...(d.income || [])].sort((a, b) => b.date.localeCompare(a.date));
   },
 
+  // Monthly HXT.TO / HXS.TO closes (data/benchmarks.json), kept in a
+  // separate small file so it can be refreshed without touching portfolio.json.
+  _bench: null,
+  async benchmarks() {
+    if (this._bench) return this._bench;
+    try {
+      const res = await fetch('./data/benchmarks.json?v=' + Date.now());
+      this._bench = res.ok ? await res.json() : null;
+    } catch (e) { this._bench = null; }
+    return this._bench;
+  },
+
   async cashflows() {
     const d = await this.load();
     return d.cashflows || {};

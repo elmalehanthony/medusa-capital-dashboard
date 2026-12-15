@@ -90,6 +90,54 @@ const Analytics = {
 
   ttm(history, end) { return this.trailing(history, end, 12); },
 
+  // ── Benchmarks ────────────────────────────────────────────────────
+  // Thomas's method: month-end close of HXT.TO / HXS.TO, return = change in
+  // close between the same two month-ends used for the portfolio. Both ETFs
+  // are total-return (no distributions), so this is dividends-reinvested, CAD.
+  BENCHMARKS: [
+    { key: 'b7525', label: '75/25 Blend', sub: '75% TSX 60 · 25% S&P 500', color: '#C07A00' },
+    { key: 'b5050', label: '50/50 Blend', sub: '50% TSX 60 · 50% S&P 500', color: '#8844AA' },
+    { key: 'tsx',   label: 'TSX 60',      sub: 'HXT.TO', color: '#00A86B' },
+    { key: 'spx',   label: 'S&P 500',     sub: 'HXS.TO (CAD)', color: '#6644DD' },
+  ],
+
+  benchReturn(bench, startDate, endDate) {
+    const c = bench?.closes;
+    if (!c || !startDate || !endDate) return null;
+    const a = startDate.slice(0, 7), b = endDate.slice(0, 7);
+    const tA = c['HXT.TO']?.[a], tB = c['HXT.TO']?.[b], sA = c['HXS.TO']?.[a], sB = c['HXS.TO']?.[b];
+    if (tA == null || tB == null || sA == null || sB == null) return null;
+    const tsx = tB / tA - 1, spx = sB / sA - 1;
+    return { tsx, spx, b7525: 0.75 * tsx + 0.25 * spx, b5050: 0.5 * tsx + 0.5 * spx };
+  },
+
+  // Benchmark return over the exact same window as a portfolio Dietz result.
+  benchForPeriod(bench, history, end, months) {
+    const t = new Date(end.date + 'T00:00:00');
+    t.setDate(1); t.setMonth(t.getMonth() - months + 1); t.setDate(0);
+    const sd = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    const start = this.snapshotAtOrBefore(history, sd);
+    return start ? this.benchReturn(bench, start.date, end.date) : null;
+  },
+
+  benchYTD(bench, history, end) {
+    const start = this.snapshotAtOrBefore(history, (parseInt(end.date.slice(0, 4)) - 1) + '-12-31');
+    return start ? this.benchReturn(bench, start.date, end.date) : null;
+  },
+
+  // Monthly 75/25 returns keyed like heatmapData: { year: { month: ret } }
+  benchHeatmap(bench, history, key = 'b7525') {
+    const valid = history.filter(s => s.total_cad);
+    const map = {};
+    for (let i = 1; i < valid.length; i++) {
+      const r = this.benchReturn(bench, valid[i - 1].date, valid[i].date);
+      if (!r) continue;
+      const [y, m] = valid[i].date.split('-');
+      (map[y] ||= {})[parseInt(m)] = r[key];
+    }
+    return map;
+  },
+
   ytd(history, end) {
     const start = this.snapshotAtOrBefore(history, (parseInt(end.date.slice(0, 4)) - 1) + '-12-31');
     return start ? this.dietz(start, end) : null;
@@ -212,7 +260,7 @@ const Analytics = {
   // first snapshot, for the inception year) to the last snapshot of the year.
   // `gain` is the investment gain with contributions removed; `cashflow` is
   // net member contributions that year.
-  annualReturns(history) {
+  annualReturns(history, bench) {
     const valid = history.filter(s => s.total_cad && s.date);
     const years = [...new Set(valid.map(s => s.date.slice(0, 4)))].sort();
     return years.map(year => {
@@ -228,6 +276,7 @@ const Analytics = {
         startVal: start.total_cad,
         endVal: end.total_cad,
         change: end.total_cad - start.total_cad,
+        bench: start.date === end.date ? null : this.benchReturn(bench, start.date, end.date),
         partial: !end.date.endsWith('-12-31') || start === inYear[0]
       };
     });
