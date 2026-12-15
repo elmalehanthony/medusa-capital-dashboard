@@ -161,7 +161,7 @@ async function init(){
     const lastTWR=monthlyTWR[monthlyTWR.length-1];
     const pills=[];
     if(lastTWR&&lastTWR.ret!=null){
-      pills.push(`<span class="hero-pill ${lastTWR.ret>=0?'pos':'neg'}">${lastTWR.change>=0?'+':''}${formatCAD(lastTWR.change)} vs last month (${formatPct(lastTWR.ret)} time-weighted)</span>`);
+      pills.push(`<span class="hero-pill ${lastTWR.ret>=0?'pos':'neg'}">${lastTWR.change>=0?'+':''}${formatCAD(lastTWR.change)} vs last month (${formatPct(lastTWR.ret)}, contributions excluded)</span>`);
     }
     if(snap.market_change_ytd!=null)
       pills.push(`<span class="hero-pill ${snap.market_change_ytd>=0?'pos':'neg'}">${snap.market_change_ytd>=0?'+':''}${formatCAD(snap.market_change_ytd)} YTD</span>`);
@@ -183,7 +183,7 @@ async function init(){
       const kM=document.getElementById('kpi-mom');
       kM.textContent=formatCAD(lastTWR.change);
       kM.className='kpi-value '+(lastTWR.ret>=0?'positive':'negative');
-      document.getElementById('kpi-mom-sub').textContent=formatPct(lastTWR.ret)+' time-weighted · '+formatDate(lastTWR.date);
+      document.getElementById('kpi-mom-sub').textContent=formatPct(lastTWR.ret)+' · contributions excluded · '+formatDate(lastTWR.date);
     }
 
     const kY=document.getElementById('kpi-ytd');

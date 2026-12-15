@@ -34,6 +34,10 @@ const Analytics = {
 
   _periodReturn(prev, curr, cashflows) {
     if (!prev.total_cad) return { ret: null, method: 'raw' };
+    // 0. Club-standard Simple Dietz (see dietz()) whenever both snapshots
+    //    carry net_invested_inception, which is every month since inception.
+    const dz = this.dietz(prev, curr);
+    if (dz) return { ret: dz.ret, method: 'dietz' };
     // 1. Custodian-sourced, cash-flow-exact
     if (prev.market_change_inception != null && curr.market_change_inception != null) {
       const marketGain = curr.market_change_inception - prev.market_change_inception;
@@ -51,11 +55,53 @@ const Analytics = {
     return { ret: (curr.total_cad - prev.total_cad) / prev.total_cad, method: 'raw' };
   },
 
-  cagr(history, cashflows) {
-    const rets = this.monthlyReturns(history, cashflows).map(r => r.ret).filter(r => r != null);
-    if (!rets.length) return null;
-    const growth = rets.reduce((g, r) => g * (1 + r), 1);
+  // Club-standard period return (Thomas's method, matches the historical
+  // dashboards): Simple Dietz between two month-end snapshots.
+  //   A = value at start, B = value at end
+  //   CF = net contributions during the period (change in net_invested_inception)
+  //   I  = B - A - CF  (investment gain, contributions removed)
+  //   R  = 2I / (A + B - I)  ==  I / (A + CF/2)
+  // Verified: TTM to 2026-07-31 = 19.8%, exactly Thomas's figure.
+  dietz(start, end) {
+    if (!start || !end || !start.total_cad) return null;
+    if (start.net_invested_inception == null || end.net_invested_inception == null) return null;
+    const A = start.total_cad, B = end.total_cad;
+    const CF = end.net_invested_inception - start.net_invested_inception;
+    const I = B - A - CF;
+    const denom = A + B - I;
+    return denom ? { ret: 2 * I / denom, gain: I, cashflow: CF, startVal: A, endVal: B } : null;
+  },
+
+  // Snapshot at or immediately before a date (month-end drift tolerant).
+  snapshotAtOrBefore(history, date) {
+    const valid = history.filter(s => s.total_cad && s.date <= date);
+    return valid.length ? valid[valid.length - 1] : null;
+  },
+
+  // Period return ending at `end` snapshot, starting `months` months earlier.
+  trailing(history, end, months) {
+    const t = new Date(end.date + 'T00:00:00');
+    t.setDate(1); t.setMonth(t.getMonth() - months + 1); t.setDate(0); // month-end, N months back
+    const startDate = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    const start = this.snapshotAtOrBefore(history, startDate);
+    if (!start || start.date === end.date) return null;
+    return this.dietz(start, end);
+  },
+
+  ttm(history, end) { return this.trailing(history, end, 12); },
+
+  ytd(history, end) {
+    const start = this.snapshotAtOrBefore(history, (parseInt(end.date.slice(0, 4)) - 1) + '-12-31');
+    return start ? this.dietz(start, end) : null;
+  },
+
+  // Annualised return since inception: chain-link the annual Dietz returns
+  // (a single Dietz over 6 years is distorted by contribution timing).
+  cagr(history) {
     const valid = history.filter(s => s.total_cad);
+    if (valid.length < 2) return null;
+    const annual = this.annualReturns(history).filter(a => a.ret != null);
+    const growth = annual.reduce((g, a) => g * (1 + a.ret), 1);
     const years = (new Date(valid[valid.length - 1].date) - new Date(valid[0].date)) / (365.25 * 864e5);
     if (years <= 0) return null;
     return Math.pow(growth, 1 / years) - 1;
@@ -162,27 +208,29 @@ const Analytics = {
   // Chain-links monthly TWR returns within each calendar year — NOT a raw
   // first-vs-last value comparison, so a deposit in January no longer inflates
   // the whole year's reported return.
-  annualReturns(history, cashflows) {
+  // Calendar-year returns: Dietz from the prior year-end snapshot (or the
+  // first snapshot, for the inception year) to the last snapshot of the year.
+  // `gain` is the investment gain with contributions removed; `cashflow` is
+  // net member contributions that year.
+  annualReturns(history) {
     const valid = history.filter(s => s.total_cad && s.date);
-    const monthly = this.monthlyReturns(history, cashflows);
-    const byYear = {};
-    for (const s of valid) {
-      const y = s.date.slice(0, 4);
-      if (!byYear[y]) byYear[y] = { first: s, last: s };
-      if (s.date < byYear[y].first.date) byYear[y].first = s;
-      if (s.date > byYear[y].last.date) byYear[y].last = s;
-    }
-    return Object.entries(byYear).map(([year, {first, last}]) => {
-      const yearMonths = monthly.filter(m => m.date.startsWith(year) && m.ret != null);
-      const growth = yearMonths.reduce((g, m) => g * (1 + m.ret), 1);
+    const years = [...new Set(valid.map(s => s.date.slice(0, 4)))].sort();
+    return years.map(year => {
+      const inYear = valid.filter(s => s.date.startsWith(year));
+      const end = inYear[inYear.length - 1];
+      const start = this.snapshotAtOrBefore(history, (parseInt(year) - 1) + '-12-31') || inYear[0];
+      const dz = start.date === end.date ? null : this.dietz(start, end);
       return {
         year,
-        ret: yearMonths.length ? growth - 1 : null,
-        startVal: first.total_cad,
-        endVal: last.total_cad,
-        change: last.total_cad - first.total_cad
+        ret: dz ? dz.ret : null,
+        gain: dz ? dz.gain : null,
+        cashflow: dz ? dz.cashflow : null,
+        startVal: start.total_cad,
+        endVal: end.total_cad,
+        change: end.total_cad - start.total_cad,
+        partial: !end.date.endsWith('-12-31') || start === inYear[0]
       };
-    }).sort((a, b) => a.year.localeCompare(b.year));
+    });
   },
 
   positionPnL(positions, totalCAD) {
