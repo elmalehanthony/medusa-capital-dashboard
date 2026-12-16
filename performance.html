@@ -224,9 +224,9 @@ async function init(){
     const lm=Analytics.trailing(history,snap,1);
     setTile('m-lm',lm?.ret,lm?formatCAD(lm.gain)+' gain · '+formatDate(snap.date):'','m-lm-sub');
     const ytd=Analytics.ytd(history,snap);
-    setTile('m-ytd',ytd?.ret,ytd?formatCAD(ytd.gain)+' gain · '+formatCAD(ytd.cashflow)+' contributed':'','m-ytd-sub');
+    setTile('m-ytd',ytd?.ret,ytd?formatCAD(ytd.gain)+' gain · '+formatCAD(ytd.cashflow)+' net contributed':'','m-ytd-sub');
     const ttm=Analytics.ttm(history,snap);
-    setTile('m-ttm',ttm?.ret,ttm?formatCAD(ttm.gain)+' gain · '+formatCAD(ttm.cashflow)+' contributed':'','m-ttm-sub');
+    setTile('m-ttm',ttm?.ret,ttm?formatCAD(ttm.gain)+' gain · '+formatCAD(ttm.cashflow)+' net contributed':'','m-ttm-sub');
     setTile('m-cagr',Analytics.cagr(history));
     const incRet=snap.net_invested_inception&&snap.market_change_inception!=null?snap.market_change_inception/snap.net_invested_inception:null;
     setTile('m-inc',incRet,snap.market_change_inception!=null?formatCAD(snap.market_change_inception)+' on '+formatCAD(snap.net_invested_inception):'','m-inc-sub');
@@ -304,7 +304,7 @@ async function init(){
     document.getElementById('annual-card').innerHTML=annual.map(a=>`
       <div class="annual-row">
         <div style="font-weight:700;font-size:14px;color:var(--ink)">${a.year}</div>
-        <div style="font-size:12px;color:var(--ink-4)">${formatCAD(a.startVal)} → ${formatCAD(a.endVal)} · ${formatCAD(a.cashflow)} contributed${a.partial?' · partial year':''}</div>
+        <div style="font-size:12px;color:var(--ink-4)">${formatCAD(a.startVal)} → ${formatCAD(a.endVal)} · ${formatCAD(a.cashflow)} net contributed${a.partial?' · partial year':''}</div>
         <div style="font-size:14px;font-weight:700" class="${(a.ret||0)>=0?'positive':'negative'}">
           ${a.ret!=null?retStr(a.ret):'—'}
           <span style="font-size:11px;font-weight:400;color:var(--ink-4);margin-left:6px">${formatCAD(a.gain)} gain</span>
