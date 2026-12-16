@@ -90,6 +90,63 @@ const Analytics = {
 
   ttm(history, end) { return this.trailing(history, end, 12); },
 
+  // ── Deployed capital (Steffie) ────────────────────────────────────
+  // Same Dietz formula, but on invested holdings only (cash removed from
+  // start/end values). Cash earns ~nothing, so the gain I is the same; the
+  // smaller base shows how the money actually put to work performed.
+  cashCAD(s) { return (s.cash_cad || 0) + (s.cash_usd || 0) * (s.fx_rate || 1); },
+
+  dietzDeployed(start, end) {
+    const dz = this.dietz(start, end);
+    if (!dz) return null;
+    const Ad = start.total_cad - this.cashCAD(start), Bd = end.total_cad - this.cashCAD(end);
+    const denom = Ad + Bd - dz.gain;
+    return denom ? { ret: 2 * dz.gain / denom, cashPct: this.cashCAD(end) / end.total_cad } : null;
+  },
+
+  // ── Divestments (Steffie) ─────────────────────────────────────────
+  // Reconstructed from month-end holdings: a stock held one month and gone
+  // the next was exited that month. Proceeds come from the actual sell
+  // transactions when on file (May 2026 onward); otherwise the last
+  // month-end value is used and flagged as an estimate.
+  exits(allPositions, transactions) {
+    const by = {};
+    for (const p of allPositions) {
+      if (!p.ticker || p.ticker.startsWith('Cash')) continue;
+      (by[p.date] ||= {})[p.ticker] = p;
+    }
+    const dates = Object.keys(by).sort();
+    const firstDate = dates[0];
+    const firstSeen = {};
+    const out = [];
+    for (let i = 0; i < dates.length; i++) {
+      const cur = by[dates[i]];
+      // start of the current holding period (resets if a stock is re-bought)
+      for (const t in cur) if (i === 0 || !(t in by[dates[i - 1]])) firstSeen[t] = dates[i];
+      if (i === 0) continue;
+      const prev = by[dates[i - 1]];
+      for (const t in prev) {
+        if (t in cur) continue;
+        const p = prev[t];
+        const exitMonth = dates[i].slice(0, 7);
+        const sells = (transactions || []).filter(x => x.type === 'sell' && x.ticker === t && x.unit_price
+          && x.date > dates[i - 1] && x.date <= dates[i]);
+        const actual = sells.length > 0;
+        const proceeds = actual ? sells.reduce((s, x) => s + x.amount, 0) : p.current_value;
+        const start = firstSeen[t] || firstDate;
+        const months = Math.round((new Date(dates[i]) - new Date(start)) / (30.44 * 864e5));
+        out.push({
+          ticker: t, name: p.name, currency: p.currency, sector: p.sector, shares: p.shares,
+          cost: p.total_cost, proceeds, gain: proceeds - p.total_cost,
+          ret: p.total_cost ? proceeds / p.total_cost - 1 : null,
+          estimated: !actual, exitDate: actual ? sells[sells.length - 1].date : dates[i],
+          heldFrom: start, heldSinceBefore: start === firstDate, months
+        });
+      }
+    }
+    return out.sort((a, b) => b.exitDate.localeCompare(a.exitDate));
+  },
+
   // ── Benchmarks ────────────────────────────────────────────────────
   // Thomas's method: month-end close of HXT.TO / HXS.TO, return = change in
   // close between the same two month-ends used for the portfolio. Both ETFs

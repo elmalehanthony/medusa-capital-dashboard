@@ -16,14 +16,14 @@
   <div class="nav-links">
     <a href="index.html">Overview</a><a href="positions.html">Holdings</a>
     <a href="performance.html" class="active">Performance</a>
-    <a href="transactions.html">Activity</a><a href="income.html">Income</a><a href="upload.html">Upload</a>
+    <a href="transactions.html">Activity</a><a href="income.html">Income</a><a href="decisions.html">Decisions</a><a href="upload.html">Upload</a>
   </div>
   <button class="nav-hamburger" id="hamburger"><span></span><span></span><span></span></button>
 </nav>
 <div class="nav-drawer" id="nav-drawer">
   <a href="index.html">Overview</a><a href="positions.html">Holdings</a>
   <a href="performance.html" class="active">Performance</a>
-  <a href="transactions.html">Activity</a><a href="income.html">Income</a><a href="upload.html">Upload</a>
+  <a href="transactions.html">Activity</a><a href="income.html">Income</a><a href="decisions.html">Decisions</a><a href="upload.html">Upload</a>
 </div>
 
 <main class="container">
@@ -38,6 +38,7 @@
     <div class="metric"><div class="metric-label">TTM (1 Year)</div><div class="metric-value" id="m-ttm">—</div><div class="metric-sub" id="m-ttm-sub">Trailing 12m</div></div>
     <div class="metric"><div class="metric-label">CAGR</div><div class="metric-value" id="m-cagr">—</div><div class="metric-sub">Annualised since inception</div></div>
     <div class="metric"><div class="metric-label">Since Inception</div><div class="metric-value" id="m-inc">—</div><div class="metric-sub" id="m-inc-sub">Gain ÷ contributed</div></div>
+    <div class="metric"><div class="metric-label">TTM on Deployed Capital</div><div class="metric-value" id="m-dep">—</div><div class="metric-sub" id="m-dep-sub">Cash excluded</div></div>
     <div class="metric"><div class="metric-label">Positions in Profit</div><div class="metric-value" id="m-wr">—</div><div class="metric-sub" id="m-wr-sub">vs book cost</div></div>
   </div>
 
@@ -229,6 +230,11 @@ async function init(){
     setTile('m-cagr',Analytics.cagr(history));
     const incRet=snap.net_invested_inception&&snap.market_change_inception!=null?snap.market_change_inception/snap.net_invested_inception:null;
     setTile('m-inc',incRet,snap.market_change_inception!=null?formatCAD(snap.market_change_inception)+' on '+formatCAD(snap.net_invested_inception):'','m-inc-sub');
+
+    // Steffie: return on the money actually invested (cash carved out)
+    const ttmStart=Analytics.snapshotAtOrBefore(history,(()=>{const t=new Date(snap.date+'T00:00:00');t.setDate(1);t.setMonth(t.getMonth()-11);t.setDate(0);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');})());
+    const dep=ttmStart?Analytics.dietzDeployed(ttmStart,snap):null;
+    setTile('m-dep',dep?.ret,dep?'Cash now '+(dep.cashPct*100).toFixed(1)+'% of portfolio ('+formatCAD(Analytics.cashCAD(snap))+')':'','m-dep-sub');
 
     // Steffie: win rate = number of positions currently profitable vs book cost
     const held=positions.filter(p=>p.return_inception!=null&&!['Cash - CAD','Cash - USD'].includes(p.ticker));

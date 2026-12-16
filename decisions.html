@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medusa Capital — Decisions</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-brand">
+    <div class="nav-logo"><svg viewBox="0 0 16 16" fill="#fff"><path d="M8 1.5L1.5 6v9h4v-5h5v5h4V6L8 1.5z"/></svg></div>
+    <div class="nav-brand-text"><div class="nav-brand-name">Medusa Capital</div><div class="nav-brand-sub">#230-32415</div></div>
+  </div>
+  <div class="nav-links">
+    <a href="index.html">Overview</a><a href="positions.html">Holdings</a>
+    <a href="performance.html">Performance</a><a href="transactions.html">Activity</a>
+    <a href="income.html">Income</a><a href="decisions.html" class="active">Decisions</a><a href="upload.html">Upload</a>
+  </div>
+  <button class="nav-hamburger" id="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+</nav>
+<div class="nav-drawer" id="nav-drawer">
+  <a href="index.html">Overview</a><a href="positions.html">Holdings</a>
+  <a href="performance.html">Performance</a><a href="transactions.html">Activity</a>
+  <a href="income.html">Income</a><a href="decisions.html" class="active">Decisions</a><a href="upload.html">Upload</a>
+</div>
+<main class="container">
+  <div class="page-header"><div><h1>Decision Log</h1><p class="subtitle" id="subtitle">Loading…</p></div></div>
+  <p style="font-size:12px;color:var(--ink-4);max-width:720px;margin:-6px 0 16px">Every buy and sell the club made, plus ideas we voted to pass on. "Since" compares the decision price with the latest month-end price. For sales and passes, green means the stock has since fallen (good call). Votes and rationale are filled in as the club records them.</p>
+  <div class="card"><div class="table-scroll"><table>
+    <thead><tr><th>Date</th><th>Decision</th><th>Stock</th><th class="num">Shares</th><th class="num">Price</th><th class="num">Latest</th><th class="num">Since</th><th>Vote</th><th>Rationale</th></tr></thead>
+    <tbody id="tbody"></tbody></table></div></div>
+</main>
+<script src="js/config.js"></script><script src="js/data.js"></script><script src="js/analytics.js"></script><script src="js/charts.js"></script>
+<script>
+document.getElementById('hamburger').addEventListener('click', () => document.getElementById('nav-drawer').classList.toggle('open'));
+const BADGE={Buy:'badge-blue',Add:'badge-blue',Trim:'badge-orange',Sell:'badge-red',Pass:'badge-gray'};
+const px=(v,c)=>v==null?'—':(c==='CAD'?'C$':'US$')+Number(v).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+async function init(){
+  let doc={decisions:[]};
+  try{ const r=await fetch('./data/decisions.json?v='+Date.now()); if(r.ok) doc=await r.json(); }catch(e){}
+  const latest=await Data.positions();
+  const cur={}; for(const p of latest) cur[p.ticker]=p;
+  const rows=doc.decisions||[];
+  document.getElementById('subtitle').textContent=rows.length+' decisions recorded · prices as of '+(latest[0]?formatDate(latest[0].date):'—');
+  document.getElementById('tbody').innerHTML=rows.map(d=>{
+    const held=cur[d.ticker];
+    const now=held&&d.decision!=='Sell'?held.current_price:(d.later_price??null);
+    const ch=now!=null&&d.price?now/d.price-1:null;
+    // For a sale, a later rise means we left money on the table: show it in red
+    const good=ch==null?'':((d.decision==='Sell'||d.decision==='Pass')?(ch<=0?'positive':'negative'):(ch>=0?'positive':'negative'));
+    return `<tr>
+      <td style="font-size:12px;white-space:nowrap">${formatDate(d.date)}</td>
+      <td><span class="badge ${BADGE[d.decision]||'badge-gray'}">${d.decision}</span></td>
+      <td>${tickerLink(d,`<span class="ticker-badge ${d.currency}">${d.ticker} ↗</span>`)} <span style="font-size:11px;color:var(--text-muted)">${d.name||''}</span></td>
+      <td class="num">${d.shares??'—'}</td>
+      <td class="num">${px(d.price,d.currency)}</td>
+      <td class="num">${px(now,d.currency)}</td>
+      <td class="num ${good}">${ch==null?'—':(ch>=0?'+':'')+(ch*100).toFixed(1)+'%'}</td>
+      <td style="font-size:12px">${d.vote||'<span style="color:var(--ink-4)">—</span>'}</td>
+      <td style="font-size:12px;max-width:260px;color:var(--text-secondary)">${d.rationale||'<span style="color:var(--ink-4)">to be added</span>'}</td></tr>`;
+  }).join('')||'<tr><td colspan="9" class="empty">No decisions recorded yet.</td></tr>';
+}
+init();
+</script>
+</body></html>

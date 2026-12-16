@@ -21,7 +21,7 @@
     <a href="positions.html">Holdings</a>
     <a href="performance.html">Performance</a>
     <a href="transactions.html">Activity</a>
-    <a href="income.html">Income</a>
+    <a href="income.html">Income</a><a href="decisions.html">Decisions</a>
     <a href="upload.html">Upload</a>
   </div>
   <button class="nav-hamburger" id="hamburger"><span></span><span></span><span></span></button>
@@ -31,12 +31,17 @@
   <a href="positions.html">Holdings</a>
   <a href="performance.html">Performance</a>
   <a href="transactions.html">Activity</a>
-  <a href="income.html">Income</a>
+  <a href="income.html">Income</a><a href="decisions.html">Decisions</a>
   <a href="upload.html">Upload</a>
 </div>
 
 <div class="hero">
-  <div class="hero-label" id="hero-date">Portfolio value</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <div class="hero-label" id="hero-date">Portfolio value</div>
+    <label style="font-size:11px;opacity:.85">As of
+      <select id="asof-select" style="font-size:11px;padding:3px 6px;border-radius:6px;border:1px solid rgba(0,0,0,.15);background:#fff;color:#333;cursor:pointer;margin-left:4px"></select>
+    </label>
+  </div>
   <div class="hero-main">
     <div class="hero-value"><span class="hero-currency">CA$</span><span id="hero-number">—</span></div>
     <div class="hero-return-block" id="hero-return-block" style="display:none">
@@ -139,10 +144,23 @@ function showError(msg){
     `<div class="card" style="border-left:3px solid var(--red)"><p style="color:var(--red);font-weight:600;margin-bottom:4px">${msg}</p><p style="color:var(--ink-4);font-size:12px">Check <code>data/portfolio.json</code> is committed, then <a href="upload.html">upload a statement</a>.</p></div>`;
 }
 
-async function init(){
+// Thomas: view this page as of any prior month-end
+let asOfReady=false;
+async function init(asOf){
   try{
-    const [snap,history,positions,cashflows]=await Promise.all([Data.latestSnapshot(),Data.snapshotHistory(),Data.positions(),Data.cashflows()]);
-    if(!snap){showError('No data found in portfolio.json');return;}
+    const [latest,fullHist,cashflows]=await Promise.all([Data.latestSnapshot(),Data.snapshotHistory(),Data.cashflows()]);
+    if(!latest){showError('No data found in portfolio.json');return;}
+    const sel=document.getElementById('asof-select');
+    if(!asOfReady){
+      sel.innerHTML=[...fullHist].reverse().map(h=>`<option value="${h.date}">${formatDate(h.date)}</option>`).join('');
+      sel.addEventListener('change',e=>init(e.target.value));
+      asOfReady=true;
+    }
+    const snap=asOf?fullHist.find(h=>h.date===asOf):latest;
+    sel.value=snap.date;
+    const history=fullHist.filter(h=>h.date<=snap.date);
+    let positions=await Data.positions(snap.date);
+    if(positions.length&&positions[0].date>snap.date) positions=[];  // no holdings detail before Dec 2022
 
     // Hero
     document.getElementById('hero-date').textContent=
@@ -215,7 +233,7 @@ async function init(){
     // Top Holdings
     const totalCAD=snap.total_cad;
     const topH=[...positions].filter(p=>p.current_value_cad).sort((a,b)=>b.current_value_cad-a.current_value_cad).slice(0,7);
-    document.getElementById('top-holdings').innerHTML=topH.length
+    document.getElementById('top-holdings').innerHTML=!positions.length&&snap.date<'2022-12-31'?'<div class="card"><p class="empty">Holdings detail starts Dec 2022; totals above are from the BMO statement.</p></div>':topH.length
       ?'<div class="holding-list">'+topH.map(p=>{
           const w=totalCAD?(p.current_value_cad/totalCAD*100):0;
           const ret=p.return_inception;
@@ -241,7 +259,7 @@ async function init(){
     if(positions.length){
       Charts.performanceBar('chart-performers',positions,7,'best');
       Charts.performanceBar('chart-performers-worst',positions,7,'worst');
-    }
+    } else { Charts.destroy('chart-performers'); Charts.destroy('chart-performers-worst'); }
   }catch(e){showError(e.message);console.error(e);}
 }
 init();
