@@ -87,6 +87,7 @@
       <option value="unrealizedGain">Sort: Gain $</option>
       <option value="pf_weight">Sort: Weight</option>
       <option value="ticker">Sort: Ticker A–Z</option>
+      <option value="targetGap">Sort: Closest to target</option>
     </select>
   </div>
 
@@ -105,6 +106,7 @@
             <th class="num col-sort" data-col="shares">Shares</th>
             <th class="num col-sort" data-col="cost_per_share">Avg Cost</th>
             <th class="num col-sort" data-col="current_price">Price</th>
+            <th class="num col-sort" data-col="targetGap" title="Club-voted target sell price. Red: price is at or above target, review for sale. Green: below target.">Target Sell</th>
             <th class="num col-sort" data-col="costCAD">Book Cost (CAD)</th>
             <th class="num col-sort" data-col="current_value_cad">Value (CAD)</th>
             <th class="num col-sort" data-col="unrealizedGain">Unreal. Gain</th>
@@ -136,6 +138,42 @@ document.getElementById('hamburger').addEventListener('click', () =>
 
 let allPositions = [], allDates = [], currentSort = { col: 'current_value_cad', dir: 'desc' };
 const isMobile = () => window.innerWidth < 768;
+
+// ── Target sell prices (club votes, data/targets.json) ──────────────
+// The latest vote on or before the month being viewed applies, so past
+// months show the target that was in force at the time.
+let targetsDoc = null;
+async function loadTargets() {
+  if (targetsDoc) return targetsDoc;
+  try { const r = await fetch('./data/targets.json?v=' + Date.now()); targetsDoc = r.ok ? await r.json() : { targets: [] }; }
+  catch (e) { targetsDoc = { targets: [] }; }
+  return targetsDoc;
+}
+function targetFor(ticker, date) {
+  const hits = (targetsDoc?.targets || []).filter(t => t.ticker === ticker && t.target_sell != null && (!t.set_on || t.set_on <= date));
+  hits.sort((a, b) => (a.set_on || '').localeCompare(b.set_on || ''));
+  return hits.length ? hits[hits.length - 1] : null;
+}
+function attachTargets(positions, date) {
+  for (const p of positions) {
+    const t = targetFor(p.ticker, date);
+    p.target = t;
+    // gap > 0: price still below target (room to run); gap <= 0: at or above target
+    p.targetGap = t ? t.target_sell / p.current_price - 1 : null;
+    p.targetHit = t ? p.current_price >= t.target_sell : false;
+  }
+  return positions;
+}
+function targetCell(p) {
+  const t = p.target;
+  if (!t) return '<span style="color:var(--text-muted);font-size:12px">Not set</span>';
+  const price = p.currency === 'CAD' ? formatCAD(t.target_sell) : formatUSD(t.target_sell);
+  const tip = (t.set_on ? 'Voted ' + t.set_on : '') + (t.vote ? ' (' + t.vote + ')' : '') + (t.rationale ? ': ' + t.rationale : '');
+  const flag = p.targetHit
+    ? `<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:#FDE8E8;color:#B42318">● At target, review</span>`
+    : `<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:#E6F4EC;color:#11734B">● ${(p.targetGap*100).toFixed(0)}% below</span>`;
+  return `<span title="${tip.replace(/"/g, '&quot;')}">${price}</span>${flag}`;
+}
 
 function enrichPositions(positions, totalCAD) {
   // Analytics.positionPnL already computes unrealizedGain (FX-converted to
@@ -179,6 +217,7 @@ function renderMobile(positions) {
       <div class="hcm-grid">
         <div class="hcm-cell"><div class="hcm-lbl">Avg cost</div><div class="hcm-val">${p.currency==='CAD'?formatCAD(p.cost_per_share):formatUSD(p.cost_per_share)}</div></div>
         <div class="hcm-cell"><div class="hcm-lbl">Current price</div><div class="hcm-val">${p.currency==='CAD'?formatCAD(p.current_price):formatUSD(p.current_price)}</div></div>
+        <div class="hcm-cell"><div class="hcm-lbl">Target sell</div><div class="hcm-val">${targetCell(p)}</div></div>
         <div class="hcm-cell"><div class="hcm-lbl">Unreal. gain</div><div class="hcm-val ${(p.unrealizedGain||0)>=0?'pnl-pos':'pnl-neg'}">${formatCAD(p.unrealizedGain)}</div></div>
         <div class="hcm-cell"><div class="hcm-lbl">Book cost</div><div class="hcm-val">${formatCAD(p.costCAD)}</div></div>
         <div class="hcm-cell"><div class="hcm-lbl">Weight</div><div class="hcm-val">${p.weight != null ? (p.weight*100).toFixed(1)+'%' : '—'}</div></div>
@@ -188,7 +227,7 @@ function renderMobile(positions) {
 
 function renderDesktop(positions) {
   const tbody = document.getElementById('tbody');
-  if (!positions.length) { tbody.innerHTML = '<tr><td colspan="11" class="empty">No holdings for this date.</td></tr>'; return; }
+  if (!positions.length) { tbody.innerHTML = '<tr><td colspan="12" class="empty">No holdings for this date.</td></tr>'; return; }
   tbody.innerHTML = positions.map(p => `
     <tr>
       <td>${tickerLink(p, `<span class="ticker-badge ${p.currency}">${p.ticker} ↗</span>`)}</td>
@@ -197,6 +236,7 @@ function renderDesktop(positions) {
       <td class="num">${p.shares}</td>
       <td class="num">${p.currency==='CAD'?formatCAD(p.cost_per_share):formatUSD(p.cost_per_share)}</td>
       <td class="num">${p.currency==='CAD'?formatCAD(p.current_price):formatUSD(p.current_price)}</td>
+      <td class="num">${targetCell(p)}</td>
       <td class="num">${formatCAD(p.costCAD)}</td>
       <td class="num" style="font-weight:700">${formatCAD(p.current_value_cad)}</td>
       <td class="num ${(p.unrealizedGain||0)>=0?'pnl-pos':'pnl-neg'}">${formatCAD(p.unrealizedGain)}</td>
@@ -217,6 +257,7 @@ function applyAndRender() {
   filtered.sort((a, b) => {
     const av = a[sort], bv = b[sort];
     if (sort === 'ticker') return av?.localeCompare(bv);
+    if (sort === 'targetGap') return (av ?? Infinity) - (bv ?? Infinity);  // closest to (or past) target first
     return (bv || 0) - (av || 0);
   });
 
@@ -237,9 +278,17 @@ function applyAndRender() {
 async function loadDate(date) {
   const [positions, allSnaps] = await Promise.all([Data.positions(date), Data.snapshotHistory()]);
   const snap = allSnaps.find(s => s.date === date) || allSnaps[allSnaps.length-1];
-  allPositions = enrichPositions(positions, snap?.total_cad);
-  document.getElementById('subtitle').textContent =
-    allPositions.length + ' holdings · ' + formatDate(date);
+  await loadTargets();
+  // Latest month: apply every vote so far, even one taken after the statement date.
+  // Past months: only targets that were in force at the time.
+  const isLatest = date === allDates[allDates.length - 1];
+  allPositions = attachTargets(enrichPositions(positions, snap?.total_cad), isLatest ? '9999-12-31' : date);
+  const hit = allPositions.filter(p => p.targetHit).length;
+  const unset = allPositions.filter(p => !p.target).length;
+  document.getElementById('subtitle').innerHTML =
+    allPositions.length + ' holdings · ' + formatDate(date)
+    + (hit ? ` · <span style="color:#B42318;font-weight:700">${hit} at target sell price</span>` : '')
+    + (unset ? ` · ${unset} without a voted target` : '');
   applyAndRender();
 }
 

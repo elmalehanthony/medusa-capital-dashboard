@@ -1,0 +1,255 @@
+{
+ "_how_to": "One entry per vote. ticker, currency (the stock's trading currency), target_sell (price per share in that currency), set_on (date of the vote, YYYY-MM-DD), meeting, vote (e.g. '8-1'), rationale. To change a target, ADD a new entry with a later set_on; the dashboard uses the most recent one on or before the month being viewed, so history is kept. target_sell null = not voted yet.",
+ "targets": [
+  {
+   "ticker": "GOOG",
+   "name": "Alphabet Inc Class C",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "AAPL",
+   "name": "Apple Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "DOL",
+   "name": "Dollarama Inc",
+   "currency": "CAD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "UNH",
+   "name": "UnitedHealth Group Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "WM",
+   "name": "Waste Management Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "TD",
+   "name": "Banque Toronto-Dominion",
+   "currency": "CAD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "CAT",
+   "name": "Caterpillar Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "NVDA",
+   "name": "NVIDIA Corp",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "BN",
+   "name": "Brookfield Corporation",
+   "currency": "CAD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "ATD",
+   "name": "Alimentation Couche-Tard Inc",
+   "currency": "CAD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "MTDR",
+   "name": "Matador Resources Company",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "SPOT",
+   "name": "Spotify Technology SA",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "LLY",
+   "name": "Eli Lilly & Co",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "GS",
+   "name": "Goldman Sachs Group Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "V",
+   "name": "Visa Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "GD",
+   "name": "General Dynamics Corp",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "ALIZY",
+   "name": "Allianz SE ADR",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "BRKB",
+   "name": "Berkshire Hathaway Inc Cl B",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "SBGSY",
+   "name": "Schneider Electric SE ADR",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "UBER",
+   "name": "Uber Technologies Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "FTS",
+   "name": "Fortis Inc",
+   "currency": "CAD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "MELI",
+   "name": "MercadoLibre Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "TSM",
+   "name": "Taiwan Semiconductor Mfg ADR",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "HON",
+   "name": "Honeywell International Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  },
+  {
+   "ticker": "HONA",
+   "name": "Honeywell Aerospace Inc",
+   "currency": "USD",
+   "target_sell": null,
+   "set_on": null,
+   "meeting": "",
+   "vote": "",
+   "rationale": ""
+  }
+ ]
+}
